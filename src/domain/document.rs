@@ -144,6 +144,35 @@ impl FrumpDoc {
         self.next.retain(|queued| *queued != id);
     }
 
+    /// One retired block in the project header, kept out of both new and active IDs.
+    pub(crate) fn retired_ids(&self) -> anyhow::Result<Option<std::ops::RangeInclusive<TaskId>>> {
+        let mut retired = None;
+        for line in self.header.lines() {
+            let Some(value) = line.trim().strip_prefix("<!-- frump: retired-ids ") else {
+                continue;
+            };
+            anyhow::ensure!(retired.is_none(), "Only one retired ID range is allowed.");
+            let (first, last) = value
+                .strip_suffix(" -->")
+                .and_then(|range| range.split_once('-'))
+                .ok_or_else(|| {
+                    anyhow::anyhow!("Expected <!-- frump: retired-ids FIRST-LAST -->")
+                })?;
+            let range = TaskId::new(first.parse()?)?..=TaskId::new(last.parse()?)?;
+            anyhow::ensure!(!range.is_empty(), "Retired task ID range is reversed.");
+            if let Some(task) = self
+                .tasks
+                .tasks()
+                .iter()
+                .find(|task| range.contains(&task.id))
+            {
+                anyhow::bail!("Move task {} out of the retired ID range.", task.id);
+            }
+            retired = Some(range);
+        }
+        Ok(retired)
+    }
+
     pub fn validate_next(&self) -> anyhow::Result<()> {
         let mut seen = std::collections::HashSet::new();
         for id in &self.next {

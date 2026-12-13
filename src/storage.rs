@@ -37,6 +37,7 @@ pub fn read(path: &Path) -> Result<FrumpDoc> {
             &fs::read_to_string(path)
                 .with_context(|| format!("Failed to read {}", path.display()))?,
         )?;
+        document.retired_ids()?;
         document.validate_next()?;
         return Ok(document);
     };
@@ -60,6 +61,7 @@ pub fn read(path: &Path) -> Result<FrumpDoc> {
     tasks.sort_by_key(|task| task.id);
     let mut document = FrumpDoc::new(general.header, general.team, TaskCollection::new(tasks));
     document.next = general.next;
+    document.retired_ids()?;
     document.validate_next()?;
     Ok(document)
 }

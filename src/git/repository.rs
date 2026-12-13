@@ -182,6 +182,17 @@ impl BoardHistory {
         self.latest.keys().next_back().copied()
     }
 
+    pub(crate) fn max_id_outside(
+        &self,
+        retired: &std::ops::RangeInclusive<TaskId>,
+    ) -> Option<TaskId> {
+        self.latest
+            .keys()
+            .rev()
+            .copied()
+            .find(|id| !retired.contains(id))
+    }
+
     /// Whether any commit of the board has task `id`.
     pub fn contains(&self, id: TaskId) -> bool {
         self.latest.contains_key(&id)

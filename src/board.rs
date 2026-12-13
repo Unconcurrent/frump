@@ -105,19 +105,29 @@ fn same_file(_: &Path, _: &Path) -> bool {
     false
 }
 
-/// `count` new task numbers above every number on the board and in its history.
+/// `count` new task numbers above the board and its non-retired history.
 pub fn allocate_task_ids(
     doc: &FrumpDoc,
     history: &BoardHistory,
     count: usize,
 ) -> Result<Vec<TaskId>> {
-    let highest = doc.tasks.max_id().max(history.max_id());
+    let retired = doc.retired_ids()?;
+    let historical = match &retired {
+        Some(range) => history.max_id_outside(range),
+        None => history.max_id(),
+    };
+    let highest = doc.tasks.max_id().max(historical);
     let mut next = match highest {
         Some(id) => id.next()?,
         None => TaskId::new(1)?,
     };
     let mut ids = Vec::with_capacity(count);
     for position in 0..count {
+        if let Some(range) = &retired {
+            if range.contains(&next) {
+                next = range.end().next()?;
+            }
+        }
         ids.push(next);
         if position + 1 < count {
             next = next.next()?;
@@ -126,7 +136,7 @@ pub fn allocate_task_ids(
     Ok(ids)
 }
 
-/// One new task number above every number on the board and in its history.
+/// One new task number above the board and its non-retired history.
 pub fn next_task_id(doc: &FrumpDoc, history: &BoardHistory) -> Result<TaskId> {
     Ok(allocate_task_ids(doc, history, 1)?[0])
 }

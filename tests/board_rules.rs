@@ -1622,3 +1622,37 @@ fn a_historical_task_path_that_is_not_a_file_is_an_error() {
     assert_eq!(fs::read_dir(board.join("tasks")).unwrap().count(), before);
     let _ = fs::remove_dir_all(root);
 }
+
+#[test]
+fn retired_range_preserves_history_without_advancing_the_sequence() {
+    let root = git_repo("retired");
+    let board = directory_board(
+        &root,
+        &[
+            (2, "Active", "todo", ""),
+            (3, "Ordinary closed task", "done", ""),
+            (6, "Assignment card", "done", ""),
+            (7, "Moved task", "done", ""),
+        ],
+    );
+    commit_all(&root, "original numbers");
+    for id in [3, 6, 7] {
+        fs::remove_file(board.join(format!("tasks/{id}.md"))).unwrap();
+    }
+    fs::write(
+        board.join("general.md"),
+        "# Board\n\n<!-- frump: retired-ids 6-7 -->\n",
+    )
+    .unwrap();
+    commit_all(&root, "retire special numbers");
+    for expected in [4, 5, 8] {
+        assert_eq!(
+            added_id(&ok(&frump(&root, &["add", "--subject", "Next"]))),
+            expected
+        );
+    }
+    assert!(ok(&frump(&root, &["history", "6"])).contains("original numbers"));
+    write_task(&board, 6, "Conflict", "todo", "");
+    assert!(!frump(&root, &["validate"]).status.success());
+    fs::remove_dir_all(root).unwrap();
+}

@@ -281,10 +281,20 @@ frump add --template bug --fill component=parser --fill description="crash on em
 ```
 
 **Note:** The add command automatically:
-- Gives the task a number above every number on the board and in its Git history, so a closed task's number is never given out again
+- Allocates above the highest ordinary ID on the board or in Git history. Closed IDs are never reused.
 - Assigns to the first team member if no assignee is specified
 
 Whenever a task receives a new `Assigned To` value, Frump saves the board first and then announces `<type> <id> is assigned to <assignee>.` to the new assignee as `frump`; a comma-separated value notifies each name. Metateam is optional: when the `metateam` command is not on `PATH`, the announcement is skipped and the assignment still succeeds. When Metateam cannot deliver the announcement, for example because the assignee is not a crew member, Frump prints a warning and the assignment still succeeds; the web board shows the same warning next to the saved task. An assignee of `all`, `all-crews` or `all-hosts` is a Metateam broadcast target, so the announcement goes to all of those agents.
+
+### Retiring an exceptional range of task numbers
+
+If a former tracking card or an imported batch pushed numbering far ahead, move those tasks and their references to ordinary unused IDs first. Put one directive on its own line in the project header before the first section, in `general.md` for a directory board.
+
+```markdown
+<!-- frump: retired-ids 9999-10008 -->
+```
+
+The inclusive range stays available for history lookups. New tasks, merged imports and duplicate repairs ignore it when finding the highest ID and skip it when numbering reaches it. An active task in this range fails validation. Omit the directive to count all historical IDs as usual.
 
 ## Task Management
 
@@ -696,7 +706,7 @@ frump import --from tasks.json --merge
 
 `--to` names the board to import into; it cannot be combined with `--board`. A replace restores a board and does not announce assignments.
 
-**Note:** When merging, imported tasks get new numbers above the board and its history, and `Depends On` entries that point inside the imported file are renumbered with them. An entry that points outside the file refuses the whole import. Each new task with an assignee is announced, as `add` does.
+**Note:** When merging, imported tasks get new numbers above the board and its non-retired history, and `Depends On` entries that point inside the imported file are renumbered with them. An entry that points outside the file refuses the whole import. Each new task with an assignee is announced, as `add` does.
 
 ## Duplicate Task Numbers
 
@@ -725,7 +735,7 @@ $ frump renumber-duplicates --commit
 
 **How it works:**
 - Keeps the first occurrence of each duplicate ID
-- Gives later duplicates new numbers above the board and its history
+- Gives later duplicates new numbers above the board and its non-retired history
 - With `--commit`, commits only the board, as `frump commit` does
 
 ## Examples and Workflows
